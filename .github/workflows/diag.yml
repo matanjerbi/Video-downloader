@@ -1,0 +1,14 @@
+name: diag
+on: { push: { branches: [diag] } }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip install -q --pre yt-dlp; sudo apt-get -qq install -y ffmpeg >/dev/null
+          for U in "https://www.tiktok.com/@scout2015/video/6718335390845095173" "https://www.tiktok.com/@patroxofficial/video/6742501081818877190" "https://www.tiktok.com/@pokemonlife22/video/7059698374567611694"; do
+          echo "##### $U"; yt-dlp -F "$U" 2>&1 | tail -22
+          for f in $(yt-dlp --print "%(formats.:.format_id)s" "$U" 2>/dev/null | tr -d "[],'" ); do
+            rm -f o.*; yt-dlp -q --no-warnings -f "$f" -o o.mp4 "$U" 2>&1 | tail -1; echo "RES $f $(stat -c%s o.mp4 2>/dev/null)"; done; done
+          for U in "https://www.facebook.com/radiokicksfm/videos/3676516585958356/" "https://www.facebook.com/cnn/videos/10155529876156509/" "https://www.facebook.com/reel/1195289147628387" "https://www.youtube.com/watch?v=jNQXAC9IVRw" "https://x.com/historyinmemes/status/1790637656616943991"; do
+          echo "##### $U"; rm -f o.*; yt-dlp -S vcodec:h264,res,acodec:aac --merge-output-format mp4 -o o.mp4 "$U" 2>&1 | tail -3; echo "RES $(stat -c%s o.mp4 2>/dev/null)"; done
