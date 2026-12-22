@@ -198,7 +198,14 @@ object Engine {
         updating.value = true
         try {
             return alone {
-                val r = YoutubeDL.updateYoutubeDL(app, YoutubeDL.UpdateChannel.NIGHTLY)
+                val r = try {
+                    YoutubeDL.updateYoutubeDL(app, YoutubeDL.UpdateChannel.NIGHTLY)
+                } catch (e: Exception) {
+                    // GitHub limits its API per address, which mobile networks share; the plain download link is not limited.
+                    android.util.Log.w("TFOS", "update API: ${e.cause ?: e}")
+                    direct()
+                    YoutubeDL.UpdateStatus.DONE
+                }
                 val ok = runCatching {
                     YoutubeDL.execute(YoutubeDLRequest(emptyList<String>()).addOption("--version"), null, null).out.trim()
                 }
@@ -219,6 +226,17 @@ object Engine {
         } finally {
             updating.value = false
         }
+    }
+
+    private fun direct() {
+        val tmp = File(app.cacheDir, "yt-dlp.new")
+        try {
+            val con = java.net.URL("https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp").openConnection()
+            con.connectTimeout = 15_000; con.readTimeout = 30_000
+            con.getInputStream().use { i -> tmp.outputStream().use { i.copyTo(it) } }
+            check(tmp.length() > 1_000_000) { "short download" }
+            tmp.copyTo(File(app.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp"), overwrite = true)
+        } finally { tmp.delete() }
     }
 
     fun request(url: String, cookieDir: File): YoutubeDLRequest {

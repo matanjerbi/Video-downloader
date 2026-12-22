@@ -4,6 +4,8 @@ mkdir -p smoke; P=com.matan.tfos; HERE=$(dirname "$0")
 adb install apks/app-x86_64-release.apk || exit 1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb shell settings put global hide_error_dialogs 1
+# The emulator's own home screen sometimes hangs and covers the app with a dialog
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher; sleep 5
 adb logcat -G 8M; adb logcat -c
 shot(){ adb exec-out screencap -p > smoke/$1.png; }
 logs(){ adb logcat -d -s TFOS:V AndroidRuntime:E; }
@@ -19,6 +21,7 @@ quick "https://www.facebook.com/reel/1195289147628387"
 quick "https://x.com/historyinmemes/status/1790637656616943991"
 tab 1; sleep 3; shot 2-running
 settle 4; sleep 2; shot 3-library
+if ! logs | grep -q "DONE download https://x.com"; then logs | cut -c1-200 | tee smoke/log.txt; echo "downloads failed"; exit 1; fi
 # Choose-quality share
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
 sleep 30; shot 4-preview
