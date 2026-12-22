@@ -66,9 +66,11 @@ class QuickShareActivity : Activity() {
 
     private fun take(i: Intent) {
         val links = Links.find(i.getStringExtra(Intent.EXTRA_TEXT) ?: "")
+        android.util.Log.i("TFOS", "SHARE $links")
         links.forEach { Queue.download(this, it, "h264") }
         Toast.makeText(this, if (links.isEmpty()) "לא מצאתי קישור בשיתוף" else "תפסתי! הסרטון יורד לגלריה", Toast.LENGTH_SHORT).show()
-        finish()
+        // A leftover empty task would swallow the next share, so it goes away together with the activity.
+        if (isTaskRoot) finishAndRemoveTask() else finish()
     }
 }
 

@@ -11,7 +11,7 @@ shot(){ adb exec-out screencap -p > smoke/$1.png; }
 logs(){ adb logcat -d -s TFOS:V AndroidRuntime:E; }
 tap(){ python3 $HERE/tap.py "$@"; }
 tab(){ adb shell am start -n $P/.MainActivity --ei tab $1 >/dev/null; sleep 3; }
-quick(){ adb shell "am start -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" >/dev/null; }
+quick(){ adb shell "am start -f 0x18000000 -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" 2>&1 | grep -vi "^Starting" ; }
 settle(){ for i in $(seq 1 18); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
 # Four shares in a row, as when tapping quickly
@@ -20,6 +20,7 @@ quick "https://www.tiktok.com/@scout2015/video/6718335390845095173"
 quick "https://www.facebook.com/reel/1195289147628387"
 quick "https://x.com/historyinmemes/status/1790637656616943991"
 tab 1; sleep 3; shot 2-running
+echo "shares received: $(logs | grep -c SHARE)"
 settle 4; sleep 2; shot 3-library
 if ! logs | grep -q "DONE download https://x.com"; then logs | cut -c1-200 | tee smoke/log.txt; echo "downloads failed"; exit 1; fi
 # Reel player: open the newest, scroll to the next, pause, go back

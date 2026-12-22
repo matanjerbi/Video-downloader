@@ -37,7 +37,6 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/share_quick"
-            android:documentLaunchMode="always"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter android:label="@string/share_quick">
