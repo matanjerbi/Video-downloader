@@ -56,7 +56,16 @@ class MainActivity : ComponentActivity() {
 class QuickShareActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val links = Links.find(intent.getStringExtra(Intent.EXTRA_TEXT) ?: "")
+        take(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        take(i)
+    }
+
+    private fun take(i: Intent) {
+        val links = Links.find(i.getStringExtra(Intent.EXTRA_TEXT) ?: "")
         links.forEach { Queue.download(this, it, "h264") }
         Toast.makeText(this, if (links.isEmpty()) "לא מצאתי קישור בשיתוף" else "תפסתי! הסרטון יורד לגלריה", Toast.LENGTH_SHORT).show()
         finish()

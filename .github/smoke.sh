@@ -1,23 +1,37 @@
 #!/bin/bash
-# Installs the APK on an emulator, downloads real links and runs every tool through the UI's own queue.
-mkdir -p smoke; P=com.matan.tfos
+# Installs the APK on an emulator, downloads real links through the share sheet target and runs every tool.
+mkdir -p smoke; P=com.matan.tfos; HERE=$(dirname "$0")
 adb install apks/app-x86_64-release.apk || exit 1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-adb logcat -c
+adb logcat -G 8M; adb logcat -c
 shot(){ adb exec-out screencap -p > smoke/$1.png; }
 logs(){ adb logcat -d -s TFOS:V AndroidRuntime:E; }
-quick(){ adb shell am start -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$1" >/dev/null; }
+tap(){ python3 $HERE/tap.py "$@"; }
+tab(){ adb shell am start -n $P/.MainActivity --ei tab $1 >/dev/null; sleep 3; }
+quick(){ adb shell "am start -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" >/dev/null; }
+settle(){ for i in $(seq 1 50); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
-adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://archive.org/details/BigBuckBunny_124" >/dev/null
-sleep 45; shot 2-preview
-quick "https://raw.githubusercontent.com/mdn/learning-area/main/html/multimedia-and-embedding/video-and-audio-content/rabbit320.mp4"
-for u in https://www.tiktok.com/@scout2015/video/6718335390845095173 https://www.instagram.com/reel/Chunk8-jurw/ "https://www.facebook.com/radiokicksfm/videos/3676516585958356/" "https://www.youtube.com/watch?v=BaW_jenozKc"; do quick "$u"; done
-adb shell am start -n $P/.MainActivity --ei tab 1 >/dev/null; sleep 8; shot 3-running
-for i in $(seq 1 40); do [ "$(logs | grep -cE 'DONE|failed http')" -ge 5 ] && break; sleep 6; done
-shot 4-library
-adb shell am start -n $P/.MainActivity --ei tab 2 >/dev/null; sleep 3; shot 5-tools
-adb shell am start -n $P/.MainActivity --ei tab 3 >/dev/null; sleep 3; shot 6-settings
+# Four shares in a row, as when tapping quickly
+quick "https://www.instagram.com/reel/Chunk8-jurw/"
+quick "https://www.tiktok.com/@scout2015/video/6718335390845095173"
+quick "https://www.facebook.com/reel/1195289147628387"
+quick "https://x.com/historyinmemes/status/1790637656616943991"
+tab 1; sleep 3; shot 2-running
+settle 4; sleep 2; shot 3-library
+# Choose-quality share
+adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
+sleep 30; shot 4-preview
+# Tools, on the newest item in the library
+n=4
+for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
+  tab 1; tap "עוד" $((n-4)); [ $n = 4 ] && shot 5-actions; tap "חתוך, דחוס או המר"; tap "$t"; [ $n = 4 ] && shot 6-tools
+  adb shell input swipe 500 1700 500 700; sleep 1; tap "התחל"; n=$((n+1)); settle $n
+done
+tab 1; shot 7-after-tools
+tab 3; shot 8-settings
+# An update must install over the existing app and keep its library
+adb install -r apks/app-x86_64-release.apk && adb shell am start -W -n $P/.MainActivity --ei tab 1 >/dev/null; sleep 6; shot 9-after-update
 logs | tee smoke/log.txt
-adb shell content query --uri content://media/external/video/media --projection _display_name:_size:duration:width:height
+for k in video audio images; do adb shell content query --uri content://media/external/$k/media --projection _display_name:_size:mime_type; done | tee smoke/media.txt
 if logs | grep -q "FATAL EXCEPTION"; then exit 1; fi
-logs | grep -q "DONE download" || { echo "nothing was downloaded"; exit 1; }
+[ "$(logs | grep -c 'DONE download')" -ge 2 ] || { echo "downloads failed"; exit 1; }

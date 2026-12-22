@@ -275,12 +275,13 @@ object Engine {
         val site = Site.of(url)
         val canLogin = site.login != null
         return when {
+            "empty file" in m -> "${site.label} החזיר קובץ ריק. נסה שוב בעוד כמה דקות"
             "drm" in m -> "הסרטון מוגן (DRM) ואי אפשר להוריד אותו"
             "unsupported url" in m -> "לא מצאתי סרטון בקישור הזה"
-            "no video" in m || "no formats" in m -> "אין סרטון בפוסט הזה. תמונות עדיין לא נתמכות"
-            listOf("login", "log in", "cookies", "rate-limit", "sign in", "empty media response", "registered users").any { it in m } ->
+            listOf("login", "log in", "logged", "cookies", "rate-limit", "sign in", "empty media response", "registered users").any { it in m } ->
                 if (canLogin) "${site.label} דורש חשבון כדי לראות את הסרטון. התחבר בהגדרות ונסה שוב"
                 else "${site.label} חוסם כרגע את ההורדה. נסה שוב מאוחר יותר"
+            "no video" in m || "no formats" in m -> "אין סרטון בפוסט הזה. תמונות עדיין לא נתמכות"
             "private" in m -> "הסרטון פרטי" + if (canLogin) ". אם יש לך גישה אליו, התחבר בהגדרות" else ""
             "geo" in m || "not available in your country" in m -> "הסרטון חסום לצפייה באזור שלך"
             "removed" in m || "404" in m || "unavailable" in m -> "הסרטון נמחק או לא זמין"

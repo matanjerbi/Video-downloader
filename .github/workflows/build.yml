@@ -39,6 +39,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: smoke, path: smoke }
+      - name: Keep the screenshots on a side branch
+        if: always()
+        run: |
+          cd smoke && git init -qb ci-screens && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens
   release:
     needs: smoke
     runs-on: ubuntu-latest

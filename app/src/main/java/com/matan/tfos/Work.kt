@@ -138,28 +138,52 @@ class WorkService : Service() {
             }
             if (i.id in Queue.stop) throw Cancelled()
         }
-        Engine.using {
-            val r = Engine.request(i.source, dir)
-            r.addOption("-o", File(dir, "out").path + "/%(autonumber)03d_%(id).40B.%(ext)s")
-            when (i.quality) {
-                "mp3" -> { r.addOption("-f", "ba/b"); r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0") }
-                "max" -> { r.addOption("-f", "bv*+ba/b"); r.addOption("-S", "res,fps"); r.addOption("--merge-output-format", "mp4/mkv") }
-                "720", "480" -> { r.addOption("-f", "bv*+ba/b"); r.addOption("-S", "res:${i.quality},vcodec:h264,acodec:aac"); r.addOption("--merge-output-format", "mp4") }
-                else -> { r.addOption("-f", "bv*+ba/b"); r.addOption("-S", "vcodec:h264,res,acodec:aac"); r.addOption("--merge-output-format", "mp4") }
+        // Some mirrors (TikTok's mostly) answer with an empty body, so a hollow result moves on to another source.
+        val sources = listOf(null, "b[format_id\$=-0]/b", "w[vcodec!=none][acodec!=none]/w")
+        for ((n, forced) in sources.withIndex()) {
+            val last = n == sources.lastIndex
+            try {
+                fetch(i, dir, forced)
+                if (File(dir, "out").listFiles().orEmpty().any { it.length() > 4096 }) break
+                android.util.Log.w("TFOS", "empty file, source $n ${i.source}")
+                if (last) error("the site returned an empty file")
+            } catch (e: com.yausername.youtubedl_android.YoutubeDLException) {
+                val m = e.message ?: ""
+                if (last || !("Postprocessing" in m || "file is empty" in m || "Invalid data" in m)) throw e
             }
-            if (i.from >= 0 && i.to > i.from) {
-                r.addOption("--download-sections", "*${i.from}-${i.to}")
-                r.addOption("--force-keyframes-at-cuts")
+            if (i.id in Queue.stop) throw Cancelled()
+            File(dir, "out").deleteRecursively()
+            show(i.id, 0f, "מנסה מקור אחר")
+        }
+    }
+
+    private suspend fun fetch(i: Item, dir: File, forced: String?) = Engine.using {
+        val r = Engine.request(i.source, dir)
+        r.addOption("-o", File(dir, "out").path + "/%(autonumber)03d_%(id).40B.%(ext)s")
+        val sort = when (i.quality) {
+            "max" -> "res,fps"
+            "720", "480" -> "res:${i.quality},vcodec:h264,acodec:aac"
+            else -> "vcodec:h264,res,acodec:aac"
+        }
+        if (i.quality == "mp3") {
+            r.addOption("-f", forced ?: "ba/b"); r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0")
+        } else {
+            r.addOption("-f", forced ?: "bv*+ba/b")
+            if (forced == null) r.addOption("-S", sort)
+            r.addOption("--merge-output-format", if (i.quality == "max") "mp4/mkv" else "mp4")
+        }
+        if (i.from >= 0 && i.to > i.from) {
+            r.addOption("--download-sections", "*${i.from}-${i.to}")
+            r.addOption("--force-keyframes-at-cuts")
+        }
+        YoutubeDL.execute(r, i.id) { p, eta, line ->
+            val stage = when {
+                "[Merger]" in line -> "מחבר תמונה וסאונד"
+                "[ExtractAudio]" in line -> "ממיר ל-MP3"
+                "[download]" in line && eta > 0 -> "מוריד, עוד ${clock(eta.toInt())}"
+                else -> "מוריד"
             }
-            YoutubeDL.execute(r, i.id) { p, eta, line ->
-                val stage = when {
-                    "[Merger]" in line -> "מחבר תמונה וסאונד"
-                    "[ExtractAudio]" in line -> "ממיר ל-MP3"
-                    "[download]" in line && eta > 0 -> "מוריד, עוד ${clock(eta.toInt())}"
-                    else -> "מוריד"
-                }
-                show(i.id, (p / 100f).coerceIn(0f, 1f), stage)
-            }
+            show(i.id, (p / 100f).coerceIn(0f, 1f), stage)
         }
     }
 
