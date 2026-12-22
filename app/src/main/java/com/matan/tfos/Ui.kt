@@ -59,6 +59,8 @@ val Mango = Color(0xFFFFB03A)
 val Cream = Color(0xFFF3EBDD)
 val Mist = Color(0xFFA9BFBB)
 val Coral = Color(0xFFFF8A73)
+/** Post titles come in any language, so each one follows its own direction. */
+private val AnyDir = TextStyle(textDirection = TextDirection.Content, textAlign = TextAlign.Start)
 val Display = FontFamily(Font(R.font.secular_one))
 
 @Composable
@@ -281,7 +283,7 @@ private fun Preview(i: Info) {
         if (i.thumb.isNotBlank()) AsyncImage(i.thumb, null, Modifier.fillMaxWidth().height(190.dp), contentScale = ContentScale.Crop)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SiteTag(i.url)
-            Text(i.title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(i.title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, style = AnyDir)
             val bits = listOfNotNull(
                 i.author.ifBlank { null }, if (i.seconds > 0) clock(i.seconds) else null,
                 if (i.count > 1) "${i.count} סרטונים" else null, if (i.maxHeight > 0) "עד ${i.maxHeight}p" else null,
@@ -326,7 +328,7 @@ private fun LibraryScreen(items: List<Item>, edit: (Uri) -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(i.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, lineHeight = 20.sp)
+                    Text(i.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, lineHeight = 20.sp, style = AnyDir)
                     when (i.status) {
                         Status.WAITING, Status.RUNNING -> {
                             if (i.progress > 0) LinearProgressIndicator({ i.progress }, Modifier.fillMaxWidth(), trackColor = Ink)
@@ -359,7 +361,7 @@ private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit) {
     ModalBottomSheet(close, containerColor = Panel) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-                Text(i.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp))
+                Text(i.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp), style = AnyDir)
                 @Composable
                 fun row(ic: ImageVector, t: String, tint: Color = Cream, f: () -> Unit) = Row(
                     Modifier.fillMaxWidth().clickable { f(); close() }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,

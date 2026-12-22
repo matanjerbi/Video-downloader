@@ -254,7 +254,7 @@ object Engine {
                 listOf(o, first).firstNotNullOfOrNull { j -> j.optString(k).takeIf { it.isNotBlank() && it != "null" } } ?: ""
             Info(
                 url = url,
-                title = s("title").ifBlank { Site.of(url).label },
+                title = nice(s("title"), s("description"), url),
                 author = s("uploader").ifBlank { s("channel") },
                 thumb = s("thumbnail").ifBlank { thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url") ?: "" },
                 caption = s("description"),
@@ -267,6 +267,14 @@ object Engine {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    /** Drops Facebook's view counters and swaps Instagram's "Video by x" for the post's first line. */
+    private fun nice(title: String, caption: String, url: String): String {
+        val t = title.replace(Regex("""^[\d.,]+[KMB]? (views|reactions)[^|]*\|\s*"""), "").trim()
+        val line = caption.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: ""
+        val generic = t.isBlank() || Regex("^(Video|Post|Reel) by ").containsMatchIn(t)
+        return (if (generic && line.isNotEmpty()) line.take(90) else t).ifBlank { "סרטון מ${Site.of(url).label}" }
     }
 
     fun explain(e: Throwable, url: String): String {

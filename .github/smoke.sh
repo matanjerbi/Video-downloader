@@ -3,13 +3,14 @@
 mkdir -p smoke; P=com.matan.tfos; HERE=$(dirname "$0")
 adb install apks/app-x86_64-release.apk || exit 1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+adb shell settings put global hide_error_dialogs 1
 adb logcat -G 8M; adb logcat -c
 shot(){ adb exec-out screencap -p > smoke/$1.png; }
 logs(){ adb logcat -d -s TFOS:V AndroidRuntime:E; }
 tap(){ python3 $HERE/tap.py "$@"; }
 tab(){ adb shell am start -n $P/.MainActivity --ei tab $1 >/dev/null; sleep 3; }
 quick(){ adb shell "am start -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" >/dev/null; }
-settle(){ for i in $(seq 1 50); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
+settle(){ for i in $(seq 1 24); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
 # Four shares in a row, as when tapping quickly
 quick "https://www.instagram.com/reel/Chunk8-jurw/"
@@ -22,11 +23,13 @@ settle 4; sleep 2; shot 3-library
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
 sleep 30; shot 4-preview
 # Tools, on the newest item in the library
-n=4
+n=5
 for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
-  tab 1; tap "עוד" $((n-4)); [ $n = 4 ] && shot 5-actions; tap "חתוך, דחוס או המר"; tap "$t"; [ $n = 4 ] && shot 6-tools
+  tab 1; tap "עוד" $((n-5)); [ $n = 5 ] && shot 5-actions; tap "חתוך, דחוס או המר"; tap "$t"; [ $n = 5 ] && shot 6-tools
   adb shell input swipe 500 1700 500 700; sleep 1; tap "התחל"; n=$((n+1)); settle $n
 done
+# Trim, typing the end time
+tab 1; tap "עוד" 3; tap "חתוך, דחוס או המר"; adb shell input swipe 500 1700 500 700; sleep 1; tap "עד"; adb shell input text 0:03; sleep 1; adb shell input keyevent 4; sleep 1; shot 7-trim; tap "התחל"; settle 9
 tab 1; shot 7-after-tools
 tab 3; shot 8-settings
 # An update must install over the existing app and keep its library
@@ -34,4 +37,5 @@ adb install -r apks/app-x86_64-release.apk && adb shell am start -W -n $P/.MainA
 logs | tee smoke/log.txt
 for k in video audio images; do adb shell content query --uri content://media/external/$k/media --projection _display_name:_size:mime_type; done | tee smoke/media.txt
 if logs | grep -q "FATAL EXCEPTION"; then exit 1; fi
+[ "$(logs | grep -cE 'DONE (compress|mp3|gif)')" -eq 3 ] || { echo "tools failed"; exit 1; }
 [ "$(logs | grep -c 'DONE download')" -ge 2 ] || { echo "downloads failed"; exit 1; }
