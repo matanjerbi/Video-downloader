@@ -243,7 +243,10 @@ object Tools {
                 val kbps = (15.2 * 8 * 1024 * 1.024 / len - 72).toInt()
                 if (kbps < 90) error("!הסרטון ארוך מדי ל-16MB. חתוך אותו קודם")
                 val side = when { kbps > 1400 -> 720; kbps > 500 -> 480; else -> 360 }
-                val rate = kbps.coerceAtMost(3500)
+                // Never spend more bits than the original had, or a small file would grow.
+                val had = (src.length() * 8 / 1000 / total.coerceAtLeast(0.1)).toInt()
+                if (i.endMs < 0 && src.length() < 15_500_000) error("!הסרטון כבר קטן מ-16MB, אפשר לשלוח אותו כמו שהוא")
+                val rate = minOf(kbps, 3500, had.coerceAtLeast(150))
                 exec(
                     c, i.id,
                     cut + listOf("-vf", "scale='if(gt(iw,ih),-2,min($side,iw))':'if(gt(iw,ih),min($side,ih),-2)'",

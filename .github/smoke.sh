@@ -31,7 +31,7 @@ tap "ציר הזמן" 0 0.5 0.7; tap "סוף כאן"; shot 6c-end-marked
 adb shell input swipe 500 1900 500 900; sleep 1; shot 6d-bottom; tap "חתוך ושמור*"; settle $((base+1))
 n=1
 for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
-  n=$((n+1)); tab 1; tap "עוד" $((n-1)); tap "חתוך, דחוס או המר"; sleep 3; adb shell input swipe 500 1900 500 900; sleep 1; tap "$t"
+  n=$((n+1)); tab 1; tap "עוד" $((n-1)); tap "חתוך, דחוס או המר"; sleep 3; adb shell input swipe 500 1900 500 900; sleep 1; tap "$t"; [ "$t" = "דחיסה לוואטסאפ" ] && { adb shell input swipe 500 900 500 1900; sleep 1; tap "ציר הזמן" 0 0.03 0.3; }
   adb shell input swipe 500 1900 500 900; sleep 1
   case $t in MP3) tap "שמור MP3*";; GIF) tap "צור GIF*";; *) tap "דחוס ושמור*";; esac; settle $((base+n))
 done

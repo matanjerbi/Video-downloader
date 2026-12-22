@@ -12,4 +12,4 @@
 
 ההורדה נעשית בטלפון עצמו, בלי שרת, עם [yt-dlp](https://github.com/yt-dlp/yt-dlp) ו-ffmpeg דרך [youtubedl-android](https://github.com/yausername/youtubedl-android).
 
-כל push ל-`main` בונה APK, בודק אותו באמולטור ומפרסם אותו באותו קישור.
+כל push ל-`main` בונה APK ומפרסם אותו באותו קישור, ואז בודק אותו באמולטור.

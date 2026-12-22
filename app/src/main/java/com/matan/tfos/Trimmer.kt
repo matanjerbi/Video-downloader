@@ -85,7 +85,7 @@ class TrimState(c: Context, uri: Uri) {
             }
             override fun onPlaybackStateChanged(s: Int) {
                 if (s == Player.STATE_READY && length == 0L && player.duration != C.TIME_UNSET) {
-                    length = player.duration; end = length
+                    length = player.duration; end = length; show(0)
                 }
                 if (s == Player.STATE_ENDED && playing) { pause(); show(start) }
             }
@@ -181,8 +181,9 @@ fun Trimmer(t: TrimState, uri: Uri) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Edge("התחלה", t.start, Modifier.weight(1f), { t.startHere() }) { t.pause(); t.moveStart(t.start + it) }
+        // Laid out right to left, so the end comes first to sit under its own handle.
         Edge("סוף", t.end, Modifier.weight(1f), { t.endHere() }) { t.pause(); t.moveEnd(t.end + it) }
+        Edge("התחלה", t.start, Modifier.weight(1f), { t.startHere() }) { t.pause(); t.moveStart(t.start + it) }
     }
 }
 
