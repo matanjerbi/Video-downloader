@@ -22,6 +22,16 @@ quick "https://x.com/historyinmemes/status/1790637656616943991"
 tab 1; sleep 3; shot 2-running
 settle 4; sleep 2; shot 3-library
 if ! logs | grep -q "DONE download https://x.com"; then logs | cut -c1-200 | tee smoke/log.txt; echo "downloads failed"; exit 1; fi
+# Reel player: open the newest, scroll to the next, pause, go back
+tab 1; tap "Historic Vids*"; sleep 2; shot 4a-reel
+adb shell input swipe 540 1700 540 600 200; sleep 4; shot 4b-reel-next
+adb shell input tap 540 700; sleep 1; shot 4c-reel-paused; adb shell input keyevent 4; sleep 1
+# Mark two and delete them from the gallery
+tap "סימון"; tap "Scramble*"; tap "When your*"; shot 4d-marked
+tap "מחק מסומנים"; shot 4e-confirm; tap "מחק מהגלריה"; sleep 2; shot 4f-deleted
+[ "$(adb shell content query --uri content://media/external/video/media --projection _id | grep -c Row)" -eq 2 ] || { echo "multi-delete failed"; BAD=1; }
+
+if [ -n "$TOOLS" ]; then
 # Choose-quality share
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
 sleep 30; shot 4-preview
@@ -38,18 +48,13 @@ for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
   case $t in MP3) tap "שמור MP3*";; GIF) tap "צור GIF*";; *) tap "דחוס ושמור*";; esac; settle $((base+n))
 done
 tab 1; shot 7-after-tools
-# Reel player: open, scroll to the next one, pause, go back. No taps by text here, playback never goes idle.
-tab 1; tap "Historic Vids*" 3; sleep 3; shot 7b-reel
-adb shell input swipe 540 1700 540 600 200; sleep 4; shot 7c-reel-next
-adb shell input tap 540 1000; sleep 1; shot 7d-reel-paused; adb shell input keyevent 4; sleep 1
-# Mark two and delete them from the gallery
-tap "סימון"; tap "Historic Vids*" 0; tap "Historic Vids*" 1; shot 7e-marked
-tap "מחק מסומנים"; shot 7f-confirm; tap "מחק מהגלריה"; sleep 2; shot 7g-deleted
+[ "$(logs | grep -cE 'DONE (trim|compress|mp3|gif)')" -eq 4 ] || { echo "tools failed"; BAD=1; }
+fi
 tab 3; shot 8-settings
 # An update must install over the existing app and keep its library
 adb install -r apks/app-x86_64-release.apk && adb shell am start -W -n $P/.MainActivity --ei tab 1 >/dev/null; sleep 6; shot 9-after-update
 logs | tee smoke/log.txt
 for k in video audio images; do adb shell content query --uri content://media/external/$k/media --projection _display_name:_size:mime_type:duration; done | tee smoke/media.txt
-if logs | grep -q "FATAL EXCEPTION"; then exit 1; fi
-[ "$(logs | grep -cE 'DONE (trim|compress|mp3|gif)')" -eq 4 ] || { echo "tools failed"; exit 1; }
+if logs | grep -q "Process: $P"; then echo "app crashed"; exit 1; fi
+[ -z "$BAD" ] || exit 1
 [ "$(logs | grep -c 'DONE download')" -ge 2 ] || { echo "downloads failed"; exit 1; }
