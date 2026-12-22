@@ -10,7 +10,7 @@ logs(){ adb logcat -d -s TFOS:V AndroidRuntime:E; }
 tap(){ python3 $HERE/tap.py "$@"; }
 tab(){ adb shell am start -n $P/.MainActivity --ei tab $1 >/dev/null; sleep 3; }
 quick(){ adb shell "am start -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" >/dev/null; }
-settle(){ for i in $(seq 1 24); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
+settle(){ for i in $(seq 1 18); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
 # Four shares in a row, as when tapping quickly
 quick "https://www.instagram.com/reel/Chunk8-jurw/"
@@ -22,20 +22,25 @@ settle 4; sleep 2; shot 3-library
 # Choose-quality share
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
 sleep 30; shot 4-preview
-# Tools, on the newest item in the library
-n=5
+# Cut on the picture: drag the start handle, then scrub and mark the end
+settle 5
+base=$(logs | grep -cE 'DONE|failed http|TFOS *: tool')
+tab 1; tap "עוד"; shot 5-actions; tap "חתוך, דחוס או המר"; sleep 6; shot 6a-opened
+tap "ציר הזמן" 0 0.03 0.3; shot 6b-start-dragged
+tap "ציר הזמן" 0 0.5 0.7; tap "סוף כאן"; shot 6c-end-marked
+adb shell input swipe 500 1900 500 900; sleep 1; shot 6d-bottom; tap "חתוך ושמור*"; settle $((base+1))
+n=1
 for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
-  tab 1; tap "עוד" $((n-5)); [ $n = 5 ] && shot 5-actions; tap "חתוך, דחוס או המר"; tap "$t"; [ $n = 5 ] && shot 6-tools
-  adb shell input swipe 500 1700 500 700; sleep 1; tap "התחל"; n=$((n+1)); settle $n
+  n=$((n+1)); tab 1; tap "עוד" $((n-1)); tap "חתוך, דחוס או המר"; sleep 3; adb shell input swipe 500 1900 500 900; sleep 1; tap "$t"
+  adb shell input swipe 500 1900 500 900; sleep 1
+  case $t in MP3) tap "שמור MP3*";; GIF) tap "צור GIF*";; *) tap "דחוס ושמור*";; esac; settle $((base+n))
 done
-# Trim, typing the end time
-tab 1; tap "עוד" 3; tap "חתוך, דחוס או המר"; adb shell input swipe 500 1700 500 700; sleep 1; tap "עד"; adb shell input text 0:03; sleep 1; adb shell input keyevent 4; sleep 1; shot 7-trim; tap "התחל"; settle 9
 tab 1; shot 7-after-tools
 tab 3; shot 8-settings
 # An update must install over the existing app and keep its library
 adb install -r apks/app-x86_64-release.apk && adb shell am start -W -n $P/.MainActivity --ei tab 1 >/dev/null; sleep 6; shot 9-after-update
 logs | tee smoke/log.txt
-for k in video audio images; do adb shell content query --uri content://media/external/$k/media --projection _display_name:_size:mime_type; done | tee smoke/media.txt
+for k in video audio images; do adb shell content query --uri content://media/external/$k/media --projection _display_name:_size:mime_type:duration; done | tee smoke/media.txt
 if logs | grep -q "FATAL EXCEPTION"; then exit 1; fi
-[ "$(logs | grep -cE 'DONE (compress|mp3|gif)')" -eq 3 ] || { echo "tools failed"; exit 1; }
+[ "$(logs | grep -cE 'DONE (trim|compress|mp3|gif)')" -eq 4 ] || { echo "tools failed"; exit 1; }
 [ "$(logs | grep -c 'DONE download')" -ge 2 ] || { echo "downloads failed"; exit 1; }

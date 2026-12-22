@@ -32,13 +32,14 @@ object Queue {
         wake(c)
     }
 
-    fun download(c: Context, url: String, quality: String, info: Info? = null, from: Int = -1, to: Int = -1) = add(
-        c,
-        Item(
-            UUID.randomUUID().toString(), "download", url, info?.title ?: "סרטון מ${Site.of(url).label}", quality, from, to,
-            info?.thumb ?: "", info?.caption ?: "",
-        ),
-    )
+    fun download(c: Context, url: String, quality: String, info: Info? = null): String {
+        val i = Item(
+            UUID.randomUUID().toString(), "download", url, info?.title ?: "סרטון מ${Site.of(url).label}", quality,
+            thumb = info?.thumb ?: "", caption = info?.caption ?: "",
+        )
+        add(c, i)
+        return i.id
+    }
 
     fun retry(c: Context, id: String) {
         stop.remove(id)
@@ -172,10 +173,6 @@ class WorkService : Service() {
             if (forced == null) r.addOption("-S", sort)
             r.addOption("--merge-output-format", if (i.quality == "max") "mp4/mkv" else "mp4")
         }
-        if (i.from >= 0 && i.to > i.from) {
-            r.addOption("--download-sections", "*${i.from}-${i.to}")
-            r.addOption("--force-keyframes-at-cuts")
-        }
         YoutubeDL.execute(r, i.id) { p, eta, line ->
             val stage = when {
                 "[Merger]" in line -> "מחבר תמונה וסאונד"
@@ -228,16 +225,16 @@ object Tools {
         (c.contentResolver.openInputStream(uri) ?: error("!הקובץ המקורי כבר לא קיים")).use { s -> src.outputStream().use { s.copyTo(it, 1 shl 16) } }
         val out = File(dir, "out").apply { mkdirs() }
         val total = seconds(c, uri)
-        val from = i.from.coerceAtLeast(0)
-        val len = if (i.to > from) (i.to - from).toDouble() else (total - from).coerceAtLeast(0.1)
-        val cut = listOf("-ss", "$from", "-t", "$len", "-i", src.path)
+        val from = i.startMs.coerceAtLeast(0) / 1000.0
+        val len = if (i.endMs > i.startMs) i.endMs / 1000.0 - from else (total - from).coerceAtLeast(0.1)
+        val cut = listOf("-ss", sec(from), "-t", sec(len), "-i", src.path)
         val aac = listOf("-c:a", "aac", "-b:a", "128k")
         when (i.kind) {
             "mp3" -> exec(c, i.id, cut + listOf("-vn", "-c:a", "libmp3lame", "-q:a", "2", "$out/a.mp3"), len) { show(it, "ממיר ל-MP3") }
             "trim" -> exec(c, i.id, cut + listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p") + aac + listOf("-movflags", "+faststart", "$out/a.mp4"), len) { show(it, "חותך") }
             "gif" -> exec(
                 c, i.id,
-                listOf("-ss", "$from", "-t", "${minOf(len, 15.0)}", "-i", src.path, "-filter_complex",
+                listOf("-ss", sec(from), "-t", sec(minOf(len, 15.0)), "-i", src.path, "-filter_complex",
                     "fps=12,scale=w='min(420,iw)':h=-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4", "$out/a.gif"),
                 minOf(len, 15.0),
             ) { show(it, "יוצר GIF") }
@@ -259,6 +256,8 @@ object Tools {
         }
         src.delete()
     }
+
+    private fun sec(v: Double) = "%.3f".format(java.util.Locale.US, v)
 
     private val time = Regex("""time=(\d+):(\d+):(\d+)""")
 
@@ -291,11 +290,3 @@ object Tools {
 
 fun clock(s: Int): String =
     if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
-
-/** Accepts 75, 1:15 or 1:02:03. Empty gives -1, nonsense gives null. */
-fun parseClock(t: String): Int? {
-    if (t.isBlank()) return -1
-    val p = t.trim().split(':').map { it.toIntOrNull() ?: return null }
-    if (p.size > 3 || p.any { it < 0 }) return null
-    return p.fold(0) { a, b -> a * 60 + b }
-}

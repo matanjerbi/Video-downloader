@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -34,7 +33,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +80,12 @@ private fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHOR
 fun Root(tab: MutableIntState, shared: MutableState<String>) {
     val items by Store.items.collectAsState()
     var toolUri by remember { mutableStateOf<Uri?>(null) }
+    var cutId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(items, cutId) {
+        val i = items.firstOrNull { it.id == cutId } ?: return@LaunchedEffect
+        if (i.status == Status.DONE && i.files.size == 1 && tab.intValue == 1) { toolUri = Uri.parse(i.files[0]); tab.intValue = 2 }
+        if (!i.active) cutId = null
+    }
     Scaffold(
         containerColor = Ink,
         bottomBar = {
@@ -105,7 +109,7 @@ fun Root(tab: MutableIntState, shared: MutableState<String>) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab.intValue) {
-                0 -> DownloadScreen(shared) { tab.intValue = 1 }
+                0 -> DownloadScreen(shared) { cutId = it; tab.intValue = 1 }
                 1 -> LibraryScreen(items) { toolUri = it; tab.intValue = 2 }
                 2 -> ToolsScreen(toolUri, { toolUri = it }) { tab.intValue = 1 }
                 else -> SettingsScreen()
@@ -141,28 +145,10 @@ private fun Picks(all: List<Pair<String, String>>, value: String, set: (String) 
         }
     }
 
-@Composable
-private fun TimeRange(from: String, to: String, setFrom: (String) -> Unit, setTo: (String) -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(Triple("מ־ (דקות:שניות)", from, setFrom), Triple("עד", to, setTo)).forEach { (l, v, s) ->
-            OutlinedTextField(
-                v, { s(it.filter { c -> c.isDigit() || c == ':' }) }, Modifier.weight(1f), label = { Text(l, maxLines = 1) },
-                placeholder = { Text(if (s === setFrom) "0:10" else "0:30") }, singleLine = true, isError = parseClock(v) == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), textStyle = TextStyle(color = Cream, textDirection = TextDirection.Ltr),
-            )
-        }
-    }
-
-private fun rangeOk(a: String, b: String): Boolean {
-    val f = parseClock(a) ?: return false
-    val t = parseClock(b) ?: return false
-    return if (t < 0) f < 0 else t > maxOf(f, 0)
-}
-
 // ---------- download ----------
 
 @Composable
-private fun DownloadScreen(shared: MutableState<String>, toLibrary: () -> Unit) {
+private fun DownloadScreen(shared: MutableState<String>, toLibrary: (String?) -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val engine by Engine.state.collectAsState()
@@ -172,8 +158,6 @@ private fun DownloadScreen(shared: MutableState<String>, toLibrary: () -> Unit) 
     var error by remember { mutableStateOf("") }
     var quality by remember { mutableStateOf("h264") }
     var clip by remember { mutableStateOf(false) }
-    var from by remember { mutableStateOf("") }
-    var to by remember { mutableStateOf("") }
     val links = Links.find(text)
 
     fun inspect(url: String) {
@@ -239,19 +223,17 @@ private fun DownloadScreen(shared: MutableState<String>, toLibrary: () -> Unit) 
                             },
                         )
                     }
-                    if (links.size == 1) {
+                    if (links.size == 1 && quality != "mp3") {
                         Row(Modifier.fillMaxWidth().clickable { clip = !clip }, verticalAlignment = Alignment.CenterVertically) {
-                            Text("רק קטע מהסרטון", Modifier.weight(1f), fontSize = 16.sp); Switch(clip, { clip = it })
+                            Text("לבחור קטע אחרי ההורדה", Modifier.weight(1f), fontSize = 16.sp); Switch(clip, { clip = it })
                         }
-                        if (clip) TimeRange(from, to, { from = it }, { to = it })
+                        if (clip) Hint("כשהסרטון ירד הוא ייפתח לחיתוך")
                     }
-                    val cut = clip && links.size == 1
-                    Big(if (links.size > 1) "הורד ${links.size} סרטונים" else "הורד", Icons.Rounded.Download, !cut || (to.isNotBlank() && rangeOk(from, to))) {
-                        links.forEach {
-                            Queue.download(c, it, quality, info?.takeIf { _ -> links.size == 1 }, if (cut) maxOf(parseClock(from)!!, 0) else -1, if (cut) parseClock(to)!! else -1)
-                        }
-                        text = ""; info = null; error = ""; clip = false; from = ""; to = ""
-                        toLibrary()
+                    val cut = clip && links.size == 1 && quality != "mp3"
+                    Big(if (links.size > 1) "הורד ${links.size} סרטונים" else "הורד", Icons.Rounded.Download) {
+                        val ids = links.map { l -> Queue.download(c, l, quality, info?.takeIf { links.size == 1 }) }
+                        text = ""; info = null; error = ""; clip = false
+                        toLibrary(ids.first().takeIf { cut })
                     }
                     if (info == null && links.size == 1) TextButton({ inspect(links[0]) }) { Text("הצג פרטים לפני ההורדה") }
                 }
@@ -411,47 +393,43 @@ private object ToolKind {
 @Composable
 private fun ToolsScreen(uri: Uri?, set: (Uri?) -> Unit, toLibrary: () -> Unit) {
     val c = LocalContext.current
-    var kind by remember { mutableStateOf("trim") }
-    var from by remember(uri) { mutableStateOf("") }
-    var to by remember(uri) { mutableStateOf("") }
-    var length by remember(uri) { mutableIntStateOf(0) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u ->
         if (u != null) {
             runCatching { c.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             set(u)
         }
     }
-    LaunchedEffect(uri) { if (uri != null) length = withContext(Dispatchers.IO) { Tools.seconds(c, uri).toInt() } }
-    val loader = remember { ImageLoader.Builder(c).components { add(VideoFrameDecoder.Factory()) }.build() }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Title("כלים")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (uri == null) {
+            Title("כלים")
             Hint("חתוך, דחוס או המר כל סרטון שנמצא בטלפון. הכול קורה במכשיר, בלי להעלות לשום מקום.")
             Big("בחר סרטון", Icons.Rounded.VideoLibrary) { choose() }
         } else {
-            Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)).background(Panel)) {
-                AsyncImage(uri, null, loader, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            }
+            var kind by remember(uri) { mutableStateOf("trim") }
+            val t = rememberTrim(uri)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Hint(if (length > 0) "אורך ${clock(length)}" else "", Modifier.weight(1f))
+                Box(Modifier.weight(1f)) { Title("כלים") }
                 TextButton({ choose() }) { Text("החלף סרטון") }
             }
+            if (t.broken) Text("הטלפון לא מצליח לנגן את הסרטון הזה, אז אפשר לעבד רק את כולו", color = Coral)
+            else Trimmer(t, uri)
             Picks(ToolKind.all, kind) { kind = it }
             Hint(
                 when (kind) {
-                    "trim" -> "שומר רק את הקטע שתבחר"
-                    "compress" -> "מקטין אל מתחת ל-16MB, כדי שאפשר יהיה לשלוח בוואטסאפ"
-                    "mp3" -> "שומר רק את הסאונד"
-                    else -> "עד 15 שניות, בלי סאונד"
+                    "trim" -> "גרור את הידיות, או נגן ולחץ ״התחלה כאן״ ו״סוף כאן״"
+                    "compress" -> "מקטין את הקטע שבחרת אל מתחת ל-16MB, לשליחה בוואטסאפ"
+                    "mp3" -> "שומר רק את הסאונד של הקטע שבחרת"
+                    else -> "עד 15 שניות מתחילת הקטע, בלי סאונד"
                 },
             )
-            if (kind != "trim") Hint("אפשר להשאיר את הזמנים ריקים כדי לעבוד על כל הסרטון")
-            TimeRange(from, to, { from = it }, { to = it })
-            val need = kind == "trim"
-            Big("התחל", Icons.Rounded.Check, rangeOk(from, to) && (!need || to.isNotBlank())) {
+            val label = when (kind) { "trim" -> "חתוך ושמור"; "compress" -> "דחוס ושמור"; "mp3" -> "שמור MP3"; else -> "צור GIF" }
+            val ready = if (t.broken) kind != "trim" else t.length > 0 && (kind != "trim" || !t.whole)
+            Big(if (t.length > 0) "$label, ${fine(t.end - t.start)}" else label, Icons.Rounded.Check, ready) {
+                t.pause()
                 val name = Store.items.value.firstOrNull { uri.toString() in it.files }?.title ?: "סרטון מהטלפון"
-                Queue.add(c, Item(UUID.randomUUID().toString(), kind, uri.toString(), "$name (${ToolKind.label(kind)})", from = parseClock(from)!!, to = parseClock(to)!!))
+                val all = t.broken || t.whole
+                Queue.add(c, Item(UUID.randomUUID().toString(), kind, uri.toString(), "$name (${ToolKind.label(kind)})", startMs = if (all) -1 else t.start, endMs = if (all) -1 else t.end))
                 toLibrary()
             }
         }

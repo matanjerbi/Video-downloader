@@ -73,8 +73,8 @@ data class Item(
     val source: String,             // web link or content uri
     val title: String,
     val quality: String = "h264",
-    val from: Int = -1,
-    val to: Int = -1,
+    val startMs: Long = -1,
+    val endMs: Long = -1,
     val thumb: String = "",
     val caption: String = "",
     val status: Status = Status.WAITING,
@@ -87,7 +87,7 @@ data class Item(
     val active get() = status == Status.WAITING || status == Status.RUNNING
 
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("source", source).put("title", title)
-        .put("quality", quality).put("from", from).put("to", to).put("thumb", thumb).put("caption", caption)
+        .put("quality", quality).put("startMs", startMs).put("endMs", endMs).put("thumb", thumb).put("caption", caption)
         .put("status", status.name).put("error", error).put("files", JSONArray(files)).put("time", time)
 
     companion object {
@@ -97,7 +97,7 @@ data class Item(
             val f = o.getJSONArray("files")
             return Item(
                 o.getString("id"), o.getString("kind"), o.getString("source"), o.getString("title"),
-                o.optString("quality", "h264"), o.optInt("from", -1), o.optInt("to", -1),
+                o.optString("quality", "h264"), o.optLong("startMs", -1), o.optLong("endMs", -1),
                 o.optString("thumb"), o.optString("caption"),
                 if (cut) Status.FAILED else st, 0f, "",
                 if (cut) "ההורדה נקטעה כשהאפליקציה נסגרה" else o.optString("error"),
