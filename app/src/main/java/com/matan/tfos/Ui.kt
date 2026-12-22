@@ -6,11 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,7 +61,7 @@ val Cream = Color(0xFFF3EBDD)
 val Mist = Color(0xFFA9BFBB)
 val Coral = Color(0xFFFF8A73)
 /** Post titles come in any language, so each one follows its own direction. */
-private val AnyDir = TextStyle(textDirection = TextDirection.Content, textAlign = TextAlign.Start)
+val AnyDir = TextStyle(textDirection = TextDirection.Content, textAlign = TextAlign.Start)
 val Display = FontFamily(Font(R.font.secular_one))
 
 @Composable
@@ -74,7 +77,7 @@ fun TfosTheme(content: @Composable () -> Unit) {
     }
 }
 
-private fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
 @Composable
 fun Root(tab: MutableIntState, shared: MutableState<String>) {
@@ -86,6 +89,10 @@ fun Root(tab: MutableIntState, shared: MutableState<String>) {
         if (i.status == Status.DONE && i.files.size == 1 && tab.intValue == 1) { toolUri = Uri.parse(i.files[0]); tab.intValue = 2 }
         if (!i.active) cutId = null
     }
+    var reel by remember { mutableStateOf<ReelStart?>(null) }
+    // A share or a notification that opens another screen also leaves the player.
+    LaunchedEffect(tab.intValue) { if (tab.intValue != 1) reel = null }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Ink,
         bottomBar = {
@@ -110,11 +117,13 @@ fun Root(tab: MutableIntState, shared: MutableState<String>) {
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab.intValue) {
                 0 -> DownloadScreen(shared) { cutId = it; tab.intValue = 1 }
-                1 -> LibraryScreen(items) { toolUri = it; tab.intValue = 2 }
+                1 -> LibraryScreen(items, { reel = it }) { toolUri = it; tab.intValue = 2 }
                 2 -> ToolsScreen(toolUri, { toolUri = it }) { tab.intValue = 1 }
                 else -> SettingsScreen()
             }
         }
+    }
+    reel?.let { r -> Reel(r, items, { reel = null }) { reel = null; toolUri = it; tab.intValue = 2 } }
     }
 }
 
@@ -249,7 +258,7 @@ private fun DownloadScreen(shared: MutableState<String>, toLibrary: (String?) ->
 }
 
 @Composable
-private fun SiteTag(url: String) {
+fun SiteTag(url: String) {
     val s = Site.of(url)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(Color(s.color)))
@@ -283,23 +292,53 @@ private fun CopyCaption(c: Context, t: String) = TextButton({
 
 // ---------- library ----------
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LibraryScreen(items: List<Item>, edit: (Uri) -> Unit) {
+private fun LibraryScreen(items: List<Item>, play: (ReelStart) -> Unit, edit: (Uri) -> Unit) {
     val c = LocalContext.current
     val loader = remember { ImageLoader.Builder(c).components { add(VideoFrameDecoder.Factory()) }.build() }
     var q by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<Item?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(emptySet<String>()) }
+    var ask by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf<Item?>(null) }
+    val chosen = items.filter { it.id in picked && !it.active }
+    fun done() { picking = false; picked = emptySet() }
+    fun flip(i: Item) { if (!i.active) picked = if (i.id in picked) picked - i.id else picked + i.id }
+    BackHandler(picking) { done() }
     val list = items.filter { q.isBlank() || it.title.contains(q, true) || it.caption.contains(q, true) || Site.of(it.source).label.contains(q) }
+    Column(Modifier.fillMaxSize()) {
+    if (picking) Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ done() }) { Icon(Icons.Rounded.Close, "סיום סימון") }
+        Text(if (chosen.isEmpty()) "סמן סרטונים" else "סומנו ${chosen.size}", Modifier.weight(1f), fontFamily = Display, fontSize = 18.sp)
+        val all = list.filter { !it.active }.map { it.id }.toSet()
+        TextButton({ picked = if (picked.containsAll(all)) emptySet() else all }) { Text(if (all.isNotEmpty() && picked.containsAll(all)) "נקה" else "הכול") }
+        IconButton({ share(c, chosen.flatMap { it.files }) }, enabled = chosen.any { it.files.isNotEmpty() }) { Icon(Icons.Rounded.Share, "שתף מסומנים") }
+        IconButton({ ask = true }, enabled = chosen.isNotEmpty()) { Icon(Icons.Rounded.Delete, "מחק מסומנים", tint = if (chosen.isEmpty()) Line else Coral) }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Title("הספרייה") }
+        if (!picking) item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Title("הספרייה") }
+                if (items.any { !it.active }) TextButton({ picking = true }) { Text("סימון") }
+            }
+        }
         if (items.size > 6) item {
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("חפש לפי שם, טקסט או אתר") }, singleLine = true, shape = RoundedCornerShape(14.dp))
         }
         if (list.isEmpty()) item { Hint(if (items.isEmpty()) "עוד לא הורדת כלום. כל סרטון שתתפוס יופיע כאן וגם בגלריה." else "אין תוצאות לחיפוש", Modifier.padding(top = 12.dp)) }
         items(list, key = { it.id }) { i ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
-                    .clickable { if (i.status == Status.DONE && i.files.size == 1) view(c, i.files[0]) else open = i }.padding(10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i.id in picked) Line else Panel)
+                    .combinedClickable(onLongClick = { picking = true; flip(i) }) {
+                        when {
+                            picking -> flip(i)
+                            i.isVideo -> play(ReelStart(list.filter { it.isVideo }.flatMap { it.files }, i.files[0]))
+                            i.status == Status.DONE && i.files.size == 1 -> view(c, i.files[0])
+                            else -> open = i
+                        }
+                    }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val icon = when (i.quality.takeIf { i.kind == "download" } ?: i.kind) { "mp3" -> Icons.Rounded.MusicNote; else -> Icons.Rounded.Movie }
@@ -323,6 +362,7 @@ private fun LibraryScreen(items: List<Item>, edit: (Uri) -> Unit) {
                     }
                 }
                 when {
+                    picking -> Checkbox(i.id in picked, { flip(i) }, enabled = !i.active)
                     i.active -> IconButton({ Queue.cancel(i.id) }) { Icon(Icons.Rounded.Close, "בטל") }
                     i.status == Status.DONE -> {
                         IconButton({ share(c, i.files) }) { Icon(Icons.Rounded.Share, "שתף") }
@@ -333,12 +373,40 @@ private fun LibraryScreen(items: List<Item>, edit: (Uri) -> Unit) {
             }
         }
     }
-    open?.let { o -> Actions(o, { open = null }, edit) }
+    }
+    open?.let { o -> Actions(o, { open = null }, edit) { gone = it } }
+    gone?.let { g -> ConfirmDelete(listOf(g), { gone = null }) { gone = null } }
+    if (ask) ConfirmDelete(chosen, { ask = false }) { ask = false; done() }
+}
+
+/** Asks once, then removes the items, with their gallery files or without them. */
+@Composable
+fun ConfirmDelete(what: List<Item>, cancel: () -> Unit, after: () -> Unit) {
+    val c = LocalContext.current
+    val ids = what.map { it.id }.toSet()
+    val files = what.flatMap { it.files }
+    fun go(gallery: Boolean) {
+        Store.remove(ids)
+        if (gallery) Engine.scope.launch { files.forEach { Gallery.delete(c.applicationContext, it) } }
+        after()
+    }
+    AlertDialog(
+        cancel, containerColor = Panel, titleContentColor = Cream, textContentColor = Mist,
+        title = { Text(if (what.size == 1) "למחוק את הסרטון?" else "למחוק ${what.size} פריטים?", fontFamily = Display) },
+        text = { Text(if (files.isEmpty()) "הם יוסרו מהרשימה." else "מחיקה מהגלריה היא סופית ואי אפשר לשחזר.") },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (files.isNotEmpty()) TextButton({ go(true) }) { Text("מחק מהגלריה", color = Coral) }
+                TextButton({ go(false) }) { Text(if (files.isEmpty()) "הסר" else "הסר רק מהרשימה") }
+                TextButton(cancel) { Text("ביטול", color = Mist) }
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit) {
+private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit, delete: (Item) -> Unit) {
     val c = LocalContext.current
     ModalBottomSheet(close, containerColor = Panel) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -348,7 +416,7 @@ private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit) {
                 fun row(ic: ImageVector, t: String, tint: Color = Cream, f: () -> Unit) = Row(
                     Modifier.fillMaxWidth().clickable { f(); close() }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
                 ) { Icon(ic, null, tint = tint); Spacer(Modifier.width(14.dp)); Text(t, color = tint, fontSize = 16.sp) }
-                i.files.forEachIndexed { n, f -> row(Icons.Rounded.PlayArrow, if (i.files.size > 1) "נגן סרטון ${n + 1}" else "פתח") { view(c, f) } }
+                i.files.forEachIndexed { n, f -> row(Icons.Rounded.PlayArrow, if (i.files.size > 1) "פתח סרטון ${n + 1} בנגן אחר" else "פתח בנגן אחר") { view(c, f) } }
                 if (i.files.isNotEmpty()) row(Icons.Rounded.Share, "שתף") { share(c, i.files) }
                 if (i.files.size == 1 && i.quality != "mp3" && i.kind !in setOf("mp3", "gif")) row(Icons.Rounded.ContentCut, "חתוך, דחוס או המר") { edit(Uri.parse(i.files[0])) }
                 if (i.caption.isNotBlank()) row(Icons.Rounded.ContentCopy, "העתק את טקסט הפוסט") {
@@ -358,7 +426,7 @@ private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit) {
                     runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(i.source))) }.onFailure { c.toast("אין אפליקציה שפותחת את הקישור") }
                 }
                 row(Icons.Rounded.RemoveCircleOutline, "הסר מהרשימה, השאר בגלריה") { Store.remove(i.id) }
-                if (i.files.isNotEmpty()) row(Icons.Rounded.Delete, "מחק גם מהגלריה", Coral) { i.files.forEach { Gallery.delete(c, it) }; Store.remove(i.id) }
+                if (i.files.isNotEmpty()) row(Icons.Rounded.Delete, "מחק גם מהגלריה", Coral) { delete(i) }
             }
         }
     }
@@ -371,10 +439,16 @@ private fun view(c: Context, f: String) {
     }.onFailure { c.toast("הקובץ נמחק, או שאין אפליקציה שפותחת אותו") }
 }
 
-private fun share(c: Context, files: List<String>) {
+fun share(c: Context, files: List<String>) {
     val us = ArrayList(files.map(Uri::parse))
     if (us.isEmpty()) return
-    val type = c.contentResolver.getType(us[0]) ?: return c.toast("הקובץ כבר לא בטלפון")
+    val types = us.mapNotNull { c.contentResolver.getType(it) }.distinct()
+    val type = when {
+        types.isEmpty() -> return c.toast("הקובץ כבר לא בטלפון")
+        types.size == 1 -> types[0]
+        types.map { it.substringBefore('/') }.distinct().size == 1 -> types[0].substringBefore('/') + "/*"
+        else -> "*/*"
+    }
     val i = if (us.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, us[0])
     else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, us)
     i.type = type

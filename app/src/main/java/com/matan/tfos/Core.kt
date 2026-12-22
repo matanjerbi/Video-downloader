@@ -129,7 +129,8 @@ object Store {
     }
 
     fun add(i: Item) = synchronized(lock) { items.value = listOf(i) + items.value; save(); Unit }
-    fun remove(id: String) = synchronized(lock) { items.value = items.value.filter { it.id != id }; save(); Unit }
+    fun remove(id: String) = remove(setOf(id))
+    fun remove(ids: Set<String>) = synchronized(lock) { items.value = items.value.filter { it.id !in ids }; save(); Unit }
 
     fun update(id: String, persist: Boolean = false, f: (Item) -> Item) = synchronized(lock) {
         items.value = items.value.map { if (it.id == id) f(it) else it }

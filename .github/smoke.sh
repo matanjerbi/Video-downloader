@@ -23,7 +23,6 @@ settle 4; sleep 2; shot 3-library
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.facebook.com/cnn/videos/10155529876156509/'" >/dev/null
 sleep 30; shot 4-preview
 # Cut on the picture: drag the start handle, then scrub and mark the end
-settle 5
 base=$(logs | grep -cE 'DONE|failed http|TFOS *: tool')
 tab 1; tap "עוד"; shot 5-actions; tap "חתוך, דחוס או המר"; sleep 6; shot 6a-opened
 tap "ציר הזמן" 0 0.03 0.3; shot 6b-start-dragged
@@ -36,6 +35,13 @@ for t in "דחיסה לוואטסאפ" "MP3" "GIF"; do
   case $t in MP3) tap "שמור MP3*";; GIF) tap "צור GIF*";; *) tap "דחוס ושמור*";; esac; settle $((base+n))
 done
 tab 1; shot 7-after-tools
+# Reel player: open, scroll to the next one, pause, go back. No taps by text here, playback never goes idle.
+tab 1; tap "Historic Vids*" 3; sleep 3; shot 7b-reel
+adb shell input swipe 540 1700 540 600 200; sleep 4; shot 7c-reel-next
+adb shell input tap 540 1000; sleep 1; shot 7d-reel-paused; adb shell input keyevent 4; sleep 1
+# Mark two and delete them from the gallery
+tap "סימון"; tap "Historic Vids*" 0; tap "Historic Vids*" 1; shot 7e-marked
+tap "מחק מסומנים"; shot 7f-confirm; tap "מחק מהגלריה"; sleep 2; shot 7g-deleted
 tab 3; shot 8-settings
 # An update must install over the existing app and keep its library
 adb install -r apks/app-x86_64-release.apk && adb shell am start -W -n $P/.MainActivity --ei tab 1 >/dev/null; sleep 6; shot 9-after-update
