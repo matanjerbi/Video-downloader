@@ -1,0 +1,10 @@
+--------- beginning of main
+12-22 08:32:52.241  3565  3565 I TFOS    : SHARE [https://www.instagram.com/reel/Chunk8-jurw/]
+12-22 08:32:52.597  3565  3565 I TFOS    : SHARE [https://www.tiktok.com/@scout2015/video/6718335390845095173]
+12-22 08:32:52.966  3565  3565 I TFOS    : SHARE [https://www.facebook.com/reel/1195289147628387]
+12-22 08:32:53.306  3565  3565 I TFOS    : SHARE [https://x.com/historyinmemes/status/1790637656616943991]
+12-22 08:33:07.275  3565  3586 I TFOS    : DONE download https://www.instagram.com/reel/Chunk8-jurw/ -> [001_Chunk8-jurw.mp4:1949801]
+12-22 08:33:15.226  3565  3586 W TFOS    : empty file, source 0 https://www.tiktok.com/@scout2015/video/6718335390845095173
+12-22 08:33:20.089  3565  3586 I TFOS    : DONE download https://www.tiktok.com/@scout2015/video/6718335390845095173 -> [001_6718335390845095173.mp4:1542130]
+12-22 08:33:31.898  3565  3586 I TFOS    : DONE download https://www.facebook.com/reel/1195289147628387 -> [001_1195289147628387.mp4:622802]
+12-22 08:33:46.156  3565  3586 I TFOS    : DONE download https://x.com/historyinmemes/status/1790637656616943991 -> [001_1790637589910654976.mp4:1406439]
