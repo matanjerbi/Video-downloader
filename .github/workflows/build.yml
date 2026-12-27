@@ -1,12 +1,12 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [main, 'test/**']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -50,9 +50,11 @@ jobs:
         run: |
           cd smoke && git init -qb ci-screens && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens
+          B=ci-screens; [ "$GITHUB_REF_NAME" = main ] || B=ci-screens-${GITHUB_REF_NAME##*/}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens:$B
   release:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

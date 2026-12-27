@@ -14,6 +14,15 @@ tab(){ adb shell am start -n $P/.MainActivity --ei tab $1 >/dev/null; sleep 3; }
 quick(){ adb shell "am start -f 0x18000000 -n $P/.QuickShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'" 2>&1 | grep -vi "^Starting" ; }
 settle(){ for i in $(seq 1 18); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *: tool')" -ge $1 ] && return; sleep 5; done; echo "TIMEOUT waiting for $1"; }
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
+# The sign-in pages must really draw, not stay an empty dark window
+adb root >/dev/null; sleep 4; adb wait-for-device; adb shell cmd uimode night yes; sleep 2
+for s in INSTAGRAM FACEBOOK; do
+  adb shell am start -n $P/.LoginActivity --es site $s >/dev/null; sleep 25; shot "1-login-$s"
+  adb shell uiautomator dump /sdcard/l.xml >/dev/null; adb exec-out cat /sdcard/l.xml > smoke/login-$s.xml
+  echo "$s fields: $(grep -o 'class="android.widget.EditText"' smoke/login-$s.xml | wc -l)" | tee -a smoke/login.txt
+  adb shell am force-stop $P; sleep 1
+done
+tab 0; sleep 8
 # Four shares in a row, as when tapping quickly
 quick "https://www.instagram.com/reel/Chunk8-jurw/"
 quick "https://www.tiktok.com/@scout2015/video/6718335390845095173"
