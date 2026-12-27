@@ -1,0 +1,46 @@
+--------- beginning of crash
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: FATAL EXCEPTION: UiAutomation
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: PID: 6167
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.accessibilityservice.IAccessibilityServiceConnection$Stub$Proxy.findAccessibilityNodeInfoByAccessibilityId(IAccessibilityServiceConnection.java:1161)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.view.accessibility.AccessibilityInteractionClient.findAccessibilityNodeInfoByAccessibilityId(AccessibilityInteractionClient.java:665)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.view.accessibility.AccessibilityNodeInfo.refresh(AccessibilityNodeInfo.java:1120)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.view.accessibility.AccessibilityCache$AccessibilityNodeRefresher.refreshNode(AccessibilityCache.java:888)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.view.accessibility.AccessibilityCache.onAccessibilityEvent(AccessibilityCache.java:294)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.view.accessibility.AccessibilityInteractionClient.onAccessibilityEvent(AccessibilityInteractionClient.java:1158)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.lambda$onAccessibilityEvent$2(AccessibilityService.java:2925)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.$r8$lambda$09cnCCQeC7txVafv5NeCrjYkmcY(Unknown Source:0)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper$$ExternalSyntheticLambda8.run(Unknown Source:6)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:294)
+12-27 08:11:42.680  6167  6181 E AndroidRuntime: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: Error reporting crash
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:443)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:378)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5214)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5211)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:5202)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:160)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+12-27 08:11:42.681  6167  6181 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+--------- beginning of main
+12-27 08:12:24.398  6366  6366 I TFOS    : SHARE [https://www.instagram.com/reel/Chunk8-jurw/]
+12-27 08:12:24.536  6366  6366 I TFOS    : SHARE [https://www.tiktok.com/@scout2015/video/6718335390845095173]
+12-27 08:12:24.623  6366  6366 I TFOS    : SHARE [https://www.facebook.com/reel/1195289147628387]
+12-27 08:12:24.735  6366  6366 I TFOS    : SHARE [https://x.com/historyinmemes/status/1790637656616943991]
+12-27 08:12:32.746  6366  6382 I TFOS    : DONE download https://www.instagram.com/reel/Chunk8-jurw/ -> [001_Chunk8-jurw.mp4:1949801]
+12-27 08:12:38.263  6366  6382 W TFOS    : empty file, source 0 https://www.tiktok.com/@scout2015/video/6718335390845095173
+12-27 08:12:41.941  6366  6382 I TFOS    : DONE download https://www.tiktok.com/@scout2015/video/6718335390845095173 -> [001_6718335390845095173.mp4:1542130]
+12-27 08:12:49.532  6366  6382 I TFOS    : DONE download https://www.facebook.com/reel/1195289147628387 -> [001_1195289147628387.mp4:622802]
+12-27 08:13:05.341  6366  6382 I TFOS    : DONE download https://x.com/historyinmemes/status/1790637656616943991 -> [001_1790637589910654976.mp4:1406439]
