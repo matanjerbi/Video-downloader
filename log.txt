@@ -1,0 +1,12 @@
+--------- beginning of main
+12-27 08:19:21.911  5612  5612 I TFOS    : login FACEBOOK "786 2"
+12-27 08:19:47.915  6565  6565 I TFOS    : login INSTAGRAM "782 0"
+12-27 08:20:25.733  6716  6716 I TFOS    : SHARE [https://www.instagram.com/reel/Chunk8-jurw/]
+12-27 08:20:25.902  6716  6716 I TFOS    : SHARE [https://www.tiktok.com/@scout2015/video/6718335390845095173]
+12-27 08:20:25.988  6716  6716 I TFOS    : SHARE [https://www.facebook.com/reel/1195289147628387]
+12-27 08:20:26.045  6716  6716 I TFOS    : SHARE [https://x.com/historyinmemes/status/1790637656616943991]
+12-27 08:20:33.467  6716  6733 I TFOS    : DONE download https://www.instagram.com/reel/Chunk8-jurw/ -> [001_Chunk8-jurw.mp4:1949801]
+12-27 08:20:38.847  6716  6733 W TFOS    : empty file, source 0 https://www.tiktok.com/@scout2015/video/6718335390845095173
+12-27 08:20:41.472  6716  6733 I TFOS    : DONE download https://www.tiktok.com/@scout2015/video/6718335390845095173 -> [001_6718335390845095173.mp4:1542130]
+12-27 08:20:49.608  6716  6733 I TFOS    : DONE download https://www.facebook.com/reel/1195289147628387 -> [001_1195289147628387.mp4:622802]
+12-27 08:21:03.947  6716  6733 I TFOS    : DONE download https://x.com/historyinmemes/status/1790637656616943991 -> [001_1790637589910654976.mp4:1406439]
