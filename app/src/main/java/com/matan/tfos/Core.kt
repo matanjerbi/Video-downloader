@@ -81,6 +81,7 @@ data class Item(
     val progress: Float = 0f,
     val stage: String = "ממתין בתור",
     val error: String = "",
+    val detail: String = "",        // the engine's own words, for finding out what broke
     val files: List<String> = emptyList(),
     val time: Long = System.currentTimeMillis(),
 ) {
@@ -88,7 +89,7 @@ data class Item(
 
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("source", source).put("title", title)
         .put("quality", quality).put("startMs", startMs).put("endMs", endMs).put("thumb", thumb).put("caption", caption)
-        .put("status", status.name).put("error", error).put("files", JSONArray(files)).put("time", time)
+        .put("status", status.name).put("error", error).put("detail", detail).put("files", JSONArray(files)).put("time", time)
 
     companion object {
         fun parse(o: JSONObject): Item {
@@ -101,7 +102,7 @@ data class Item(
                 o.optString("thumb"), o.optString("caption"),
                 if (cut) Status.FAILED else st, 0f, "",
                 if (cut) "ההורדה נקטעה כשהאפליקציה נסגרה" else o.optString("error"),
-                (0 until f.length()).map { f.getString(it) }, o.optLong("time"),
+                o.optString("detail"), (0 until f.length()).map { f.getString(it) }, o.optLong("time"),
             )
         }
     }
@@ -228,6 +229,14 @@ object Engine {
         }
     }
 
+    /** True when the engine was refreshed and a failed download deserves another try. */
+    suspend fun refreshed(): Boolean {
+        if (System.currentTimeMillis() - prefs().getLong("updated", 0) < 3600_000L) return false
+        val before = version.value
+        update()
+        return version.value != before
+    }
+
     private fun direct() {
         val tmp = File(app.cacheDir, "yt-dlp.new")
         try {
@@ -296,17 +305,22 @@ object Engine {
         return (if (generic && line.isNotEmpty()) line.take(90) else t).ifBlank { "סרטון מ${Site.of(url).label}" }
     }
 
+    /** Failures nobody recognises usually mean the site changed and the engine is behind. */
+    fun unknown(e: Throwable, url: String) = explain(e, url).startsWith("ההורדה נכשלה")
+
     fun explain(e: Throwable, url: String): String {
         val m = (e.message ?: "").lowercase()
         android.util.Log.w("TFOS", "failed $url: ${e.message}")
         val site = Site.of(url)
         val canLogin = site.login != null
+        val signedIn = Cookies.file(app, site).exists()
         return when {
             "empty file" in m -> "${site.label} החזיר קובץ ריק. נסה שוב בעוד כמה דקות"
             "drm" in m -> "הסרטון מוגן (DRM) ואי אפשר להוריד אותו"
             "unsupported url" in m -> "לא מצאתי סרטון בקישור הזה"
             listOf("login", "log in", "logged", "cookies", "rate-limit", "sign in", "empty media response", "registered users").any { it in m } ->
-                if (canLogin) "${site.label} דורש חשבון כדי לראות את הסרטון. התחבר בהגדרות ונסה שוב"
+                if (signedIn) "${site.label} לא קיבל את ההתחברות, או שאין לחשבון גישה לסרטון. התנתק והתחבר מחדש בהגדרות"
+                else if (canLogin) "${site.label} דורש חשבון כדי לראות את הסרטון. התחבר בהגדרות ונסה שוב"
                 else "${site.label} חוסם כרגע את ההורדה. נסה שוב מאוחר יותר"
             "no video" in m || "no formats" in m -> "אין סרטון בפוסט הזה. תמונות עדיין לא נתמכות"
             "private" in m -> "הסרטון פרטי" + if (canLogin) ". אם יש לך גישה אליו, התחבר בהגדרות" else ""
@@ -314,7 +328,7 @@ object Engine {
             "removed" in m || "404" in m || "unavailable" in m -> "הסרטון נמחק או לא זמין"
             listOf("resolve", "timed out", "unreachable", "connection").any { it in m } -> "אין חיבור לאתר. בדוק את האינטרנט ונסה שוב"
             "no space" in m || "enospc" in m -> "אין מספיק מקום פנוי בטלפון"
-            else -> "ההורדה נכשלה. עדכן את המנוע בהגדרות ונסה שוב"
+            else -> "ההורדה נכשלה. לחץ כאן לפרטי השגיאה"
         }
     }
 }

@@ -43,7 +43,7 @@ object Queue {
 
     fun retry(c: Context, id: String) {
         stop.remove(id)
-        Store.update(id, true) { it.copy(status = Status.WAITING, error = "", progress = 0f, stage = "ממתין בתור") }
+        Store.update(id, true) { it.copy(status = Status.WAITING, error = "", detail = "", progress = 0f, stage = "ממתין בתור") }
         wake(c)
     }
 
@@ -100,7 +100,17 @@ class WorkService : Service() {
         val dir = File(cacheDir, "jobs/$id").apply { deleteRecursively(); mkdirs() }
         Store.update(id) { it.copy(status = Status.RUNNING, stage = "מתחבר") }
         try {
-            if (start.kind == "download") download(start, dir) else Tools.run(this, start, dir) { p, s -> show(id, p, s) }
+            if (start.kind == "download") {
+                try {
+                    download(start, dir)
+                } catch (e: com.yausername.youtubedl_android.YoutubeDLException) {
+                    if (id in Queue.stop || !Engine.unknown(e, start.source)) throw e
+                    show(id, 0f, "מעדכן את המנוע ומנסה שוב")
+                    if (!Engine.refreshed() || id in Queue.stop) throw e
+                    File(dir, "out").deleteRecursively()
+                    download(start, dir)
+                }
+            } else Tools.run(this, start, dir) { p, s -> show(id, p, s) }
             if (id in Queue.stop) throw Cancelled()
             val out = File(dir, "out").listFiles().orEmpty()
                 .filter { it.length() > 0 && it.extension !in setOf("part", "ytdl", "json", "temp") }.sortedBy { it.name }
@@ -121,7 +131,7 @@ class WorkService : Service() {
                     android.util.Log.w("TFOS", "tool ${start.kind}", e)
                     e.message?.takeIf { it.startsWith("!") }?.drop(1) ?: "העיבוד נכשל. ייתכן שהקובץ פגום או שאין מספיק מקום"
                 }
-                Store.update(id, true) { it.copy(status = Status.FAILED, error = why, stage = "") }
+                Store.update(id, true) { it.copy(status = Status.FAILED, error = why, detail = (e.message ?: e.toString()).trim().takeLast(1500), stage = "") }
                 done(id, Store.get(id)?.title ?: start.title, why)
             }
         } finally {

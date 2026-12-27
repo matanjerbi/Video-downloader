@@ -416,6 +416,20 @@ private fun Actions(i: Item, close: () -> Unit, edit: (Uri) -> Unit, delete: (It
                 fun row(ic: ImageVector, t: String, tint: Color = Cream, f: () -> Unit) = Row(
                     Modifier.fillMaxWidth().clickable { f(); close() }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
                 ) { Icon(ic, null, tint = tint); Spacer(Modifier.width(14.dp)); Text(t, color = tint, fontSize = 16.sp) }
+                if (i.status == Status.FAILED) {
+                    Text(i.error, color = Coral, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    val site = Site.of(i.source)
+                    row(Icons.Rounded.Refresh, "נסה שוב") { Queue.retry(c, i.id) }
+                    if (i.kind == "download" && site.login != null && !Cookies.file(c, site).exists()) row(Icons.Rounded.OpenInNew, "התחבר ל${site.label}", Mango) {
+                        c.startActivity(Intent(c, LoginActivity::class.java).putExtra("site", site.name))
+                    }
+                    if (i.detail.isNotBlank()) {
+                        Text(i.detail, color = Mist, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 8, overflow = TextOverflow.Ellipsis, style = AnyDir)
+                        row(Icons.Rounded.ContentCopy, "העתק את פרטי השגיאה") {
+                            c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("error", "yt-dlp ${Engine.version.value}\n${i.source}\n${i.detail}")); c.toast("הפרטים הועתקו")
+                        }
+                    }
+                }
                 i.files.forEachIndexed { n, f -> row(Icons.Rounded.PlayArrow, if (i.files.size > 1) "פתח סרטון ${n + 1} בנגן אחר" else "פתח בנגן אחר") { view(c, f) } }
                 if (i.files.isNotEmpty()) row(Icons.Rounded.Share, "שתף") { share(c, i.files) }
                 if (i.files.size == 1 && i.quality != "mp3" && i.kind !in setOf("mp3", "gif")) row(Icons.Rounded.ContentCut, "חתוך, דחוס או המר") { edit(Uri.parse(i.files[0])) }
