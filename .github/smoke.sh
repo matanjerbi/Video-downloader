@@ -16,7 +16,7 @@ settle(){ for i in $(seq 1 18); do [ "$(logs | grep -cE 'DONE|failed http|TFOS *
 adb shell am start -W -n $P/.MainActivity; sleep 25; shot 1-home
 # The sign-in pages must really draw, not stay an empty dark window
 adb root >/dev/null; sleep 4; adb wait-for-device; adb shell cmd uimode night yes; sleep 2
-for s in INSTAGRAM FACEBOOK; do
+for s in FACEBOOK INSTAGRAM; do   # the first one is covered by the restarting home screen
   adb shell am force-stop $P; sleep 2
   adb shell am start -n $P/.LoginActivity --es site $s >/dev/null; sleep 25; shot "1-login-$s"
   adb shell uiautomator dump /sdcard/l.xml >/dev/null; adb exec-out cat /sdcard/l.xml > smoke/login-$s.xml
